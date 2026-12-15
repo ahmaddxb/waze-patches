@@ -152,7 +152,8 @@ public final class CarCard {
         // distance first and no unit: the car cuts Waze's subtitle after two lines
         radarLine = Texts.distance(distance) + "  ·  " + title + (limitKmh > 0 ? " " + Texts.speed(limitKmh) : "");
         if (now < wazeAlertUntil) {
-            refreshWazeAlert(title + limitKmh + "@" + distance / 100); // every 100 m
+            // refresh every tick (exact distance) so the countdown moves on the car screen
+            refreshWazeAlert(title + limitKmh + "@" + distance);
             return;
         }
         radarKey = null;

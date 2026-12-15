@@ -210,10 +210,12 @@ public final class WazeCameras {
                 Radars.showAhmadCard(cam, d, Math.round(speed), true);
             }
             // The camera the countdown is ticking (re-based to the last shown one) is no longer
-            // ahead of us: stop it so it can't keep counting a stale distance to zero.
+            // matching in this pass: re-anchor to the nearest camera still ahead instead of
+            // hiding the card — hiding here would leave only Waze's native alert on the car screen.
             if (Radars.ticking()) {
                 int[] tc = Radars.tickCam();
-                boolean ahead = false;
+                int[] nearest = null;
+                int nearestD = Integer.MAX_VALUE;
                 for (Object item : alerts.toArray()) {
                     if (!"CAMERA".equals(alertKind(item))) continue;
                     Integer d = distanceLeft(item);
@@ -221,9 +223,14 @@ public final class WazeCameras {
                     int[] cam = Radars.aheadAt(d);
                     if (cam == null) continue;
                     if (Radars.radarbotCards() && active != null && sameCamera(cam, active)) continue;
-                    if (sameCamera(cam, tc)) { ahead = true; break; }
+                    if (sameCamera(cam, tc)) { nearest = tc; nearestD = d; break; }
+                    if (d < nearestD) { nearestD = d; nearest = cam; }
                 }
-                if (!ahead) Radars.stopTick();
+                if (nearest == null) {
+                    Radars.stopTick(); // genuinely nothing ahead within range: stop & hide
+                } else if (!sameCamera(nearest, tc)) {
+                    Radars.showAhmadCard(nearest, nearestD, Math.round(speed), false);
+                }
             }
         } catch (Throwable t) {
             Log.w(TAG, "ahmad: waze camera card failed", t);

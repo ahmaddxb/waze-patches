@@ -1214,6 +1214,7 @@ public final class Radars {
     private static int[] tickCam;
     private static int tickDistance = -1;
     private static int tickSpeedKmh;
+    private static float lastGoodSpeed;
     private static long tickLastMs;
     private static int distanceLastRendered = -1;
     private static boolean tickActive;
@@ -1229,8 +1230,11 @@ public final class Radars {
             long dtMs = now - tickLastMs;
             tickLastMs = now;
             // Live speed each tick (not the re-base speed), so braking/accelerating is reflected.
-            // No usable fix yet: fall back to the speed the card was re-based with.
-            float spd = (last == null || !last.hasSpeed()) ? tickSpeedKmh : currentSpeedKmh();
+            // Fall back to the last speed we actually saw, then the re-base speed, so a single
+            // bad/zero fix can't freeze the countdown (that was the "static ASC card" bug).
+            float spd = (last != null && last.hasSpeed()) ? currentSpeedKmh() : 0f;
+            if (spd <= 0f) spd = lastGoodSpeed > 0f ? lastGoodSpeed : tickSpeedKmh;
+            if (spd > 0f) lastGoodSpeed = spd;
             int nd = tickDistance - Math.round((spd / 3.6f) * (dtMs / 1000f));
             if (nd <= 0) { stopTicker(); hide(); return; } // reached the camera
             tickDistance = nd;
