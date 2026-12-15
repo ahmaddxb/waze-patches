@@ -412,6 +412,10 @@ final class Texts {
         return t("src_rb");
     }
 
+    static String sourceAhmad() {
+        return t("src_asc");
+    }
+
     /** The line under a map icon's tap box: where the camera comes from. */
     static String mapIconSource() {
         return t("map_source");

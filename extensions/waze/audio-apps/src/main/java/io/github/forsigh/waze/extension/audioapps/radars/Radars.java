@@ -1169,9 +1169,9 @@ public final class Radars {
     static void showAhmadCard(int[] cam, int distance, int speedKmh, boolean fresh) {
         if (!ahmadEnabled(Contexts.app())) return;
         boolean car = CarCard.active();
-        if (car) CarCard.show(title(cam), distance, speedKmh, cam[2]);
+        if (car) CarCard.show(ahmadTitle(cam), distance, speedKmh, cam[2]);
         Card c = ensureCard();
-        if (c != null) c.update(cam, distance, speedKmh, 1000);
+        if (c != null) c.update(cam, distance, speedKmh, 1000, true);
         if (c == null && !car) return;
         // Live countdown: the arbiter's distance is authoritative at this instant, so re-base the
         // counter here (distance + its timestamp together), then the ticker carries it down at
@@ -1220,8 +1220,8 @@ public final class Radars {
             if (nd != distanceLastRendered) {
                 distanceLastRendered = nd;
                 int liveSpeed = Math.round(spd);
-                if (CarCard.active()) CarCard.show(title(tickCam), nd, liveSpeed, tickCam[2]);
-                if (card != null) card.update(tickCam, nd, liveSpeed, 1000);
+                if (CarCard.active()) CarCard.show(ahmadTitle(tickCam), nd, liveSpeed, tickCam[2]);
+                if (card != null) card.update(tickCam, nd, liveSpeed, 1000, true);
             }
             MAIN.postDelayed(TICKER, 1000);
             tickScheduled = true;
@@ -1295,6 +1295,11 @@ public final class Radars {
         return Texts.cameraTitle(typeOf(cam), cam[2]);
     }
 
+    /** Ahmad Cameras card title, tagged so it is distinguishable from a Radarbot card. */
+    static String ahmadTitle(int[] cam) {
+        return "ASC " + title(cam);
+    }
+
     /** Hand-drawn overlay card: the camera type, speed against limit, reliability, distance left. */
     private static final class Card extends View {
         /**
@@ -1319,6 +1324,8 @@ public final class Radars {
         private final float dp;
         private int[] cam;
         private int distance, speed, warn;
+        /** True when this card was drawn for an Ahmad Cameras alert (vs Radarbot). */
+        boolean ahmad;
 
         Card(Context c) {
             super(c);
@@ -1331,7 +1338,13 @@ public final class Radars {
             this.distance = distance;
             this.speed = speed;
             this.warn = warn;
+            this.ahmad = false; // plain Radarbot card unless a caller marks it Ahmad
             invalidate();
+        }
+
+        void update(int[] cam, int distance, int speed, int warn, boolean ahmad) {
+            this.ahmad = ahmad;
+            update(cam, distance, speed, warn);
         }
 
         @Override
@@ -1354,8 +1367,8 @@ public final class Radars {
             p.setColor(0x55FFFFFF);
             c.drawRoundRect(r, 18 * dp, 18 * dp, p);
             // title + source line
-            String titleText = title(cam);
-            String sourceText = Texts.sourceRadarbot();
+            String titleText = (ahmad ? "ASC " : "") + title(cam);
+            String sourceText = ahmad ? Texts.sourceAhmad() : Texts.sourceRadarbot();
             p.setStyle(Paint.Style.FILL);
             p.setColor(Color.WHITE);
             p.setTextAlign(Paint.Align.CENTER);
