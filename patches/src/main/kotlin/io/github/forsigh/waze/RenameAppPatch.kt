@@ -56,7 +56,23 @@ val renameAppPatch = resourcePatch(
             if (application.getAttribute("android:label") != value) {
                 throw PatchException("Rename app: could not set the label (was '$before')")
             }
-            println("Rename app: label '$before' -> '$value'")
+
+            // Waze's launcher is not the <application>: it is a set of <activity-alias> entries
+            // (e.g. com.waze.FreeMapAppActivity -> com.waze.LaunchActivity), each carrying its own
+            // android:label that points at the same app-name resource. That alias label overrides
+            // <application>, so editing only the application would leave the launcher showing the
+            // old name. Rewrite every element whose label pointed at the original app-name too.
+            var rewritten = 0
+            val nodes = doc.getElementsByTagName("*")
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as? Element ?: continue
+                val aliasLabel = el.getAttributeNode("android:label") ?: continue
+                if (aliasLabel.nodeValue == before) {
+                    aliasLabel.nodeValue = value
+                    rewritten++
+                }
+            }
+            println("Rename app: label '$before' -> '$value' on <application> + $rewritten launcher alias/element label(s)")
         }
     }
 }
