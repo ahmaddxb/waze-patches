@@ -142,6 +142,41 @@ public final class CarCard {
         }
     }
 
+    /**
+     * Persistent variant: always shows OUR alert (does not defer under Waze's), long duration,
+     * refreshed whenever the text changes. Used by the always-there next-camera refresher.
+     */
+    static void showPersist(String title, int distance, int speedKmh, int limitKmh) {
+        Session s = session;
+        if (s == null || !active()) return;
+        long now = SystemClock.uptimeMillis();
+        boolean over = limitKmh > 0 && speedKmh > limitKmh;
+        String unit = Texts.speedUnit();
+        radarLine = Texts.distance(distance) + "  ·  " + title + (limitKmh > 0 ? " " + Texts.speed(limitKmh) : "");
+        String subtitle = Texts.distance(distance) + "  ·  "
+                + (speedKmh < 0 ? "—" : Texts.speed(speedKmh)) + " / "
+                + (limitKmh > 0 ? String.valueOf(Texts.speed(limitKmh)) : "?") + " " + unit;
+        String text = title + "|" + subtitle + "|" + over;
+        if (shown && text.equals(shownText) && now - shownAt < 3500L) return;
+        try {
+            CarContext context = s.getCarContext();
+            Alert alert = new Alert.Builder(ALERT_ID, CarText.create(title), 60_000L)
+                    .setSubtitle(CarText.create(subtitle))
+                    .setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(sign(limitKmh, over))).build())
+                    .setCallback(new AlertCallback() {
+                        @Override public void onCancel(int reason) { shown = false; }
+                        @Override public void onDismiss() { shown = false; }
+                    })
+                    .build();
+            context.getCarService(AppManager.class).showAlert(alert);
+            shown = true;
+            shownText = text;
+            shownAt = now;
+        } catch (Throwable t) {
+            Log.w(TAG, "radars: car persist card failed", t);
+        }
+    }
+
     /** Shows or refreshes the card for a camera {@code distance} meters ahead. */
     static void show(String title, int distance, int speedKmh, int limitKmh) {
         Session s = session;

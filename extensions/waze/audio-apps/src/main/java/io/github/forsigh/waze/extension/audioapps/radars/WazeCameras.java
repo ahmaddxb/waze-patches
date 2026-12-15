@@ -212,7 +212,7 @@ public final class WazeCameras {
             // The camera the countdown is ticking (re-based to the last shown one) is no longer
             // matching in this pass: re-anchor to the nearest camera still ahead instead of
             // hiding the card — hiding here would leave only Waze's native alert on the car screen.
-            if (Radars.ticking()) {
+            if (Radars.ticking() && !Radars.aaPersistOwned()) {
                 int[] tc = Radars.tickCam();
                 int[] nearest = null;
                 int nearestD = Integer.MAX_VALUE;

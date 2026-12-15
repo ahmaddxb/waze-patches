@@ -321,6 +321,9 @@ public final class Radars {
             removeCard();
         }
         if (engineOn(context) && !started) start(context);
+        // Ahmad on + car screen up: keep the always-there next-camera refresher alive.
+        if (ahmadEnabled(context) && CarCard.active()) startPersist();
+        else if (!ahmadEnabled(context)) stopPersist();
     }
 
     /** The driver's speed from the newest fix, km/h; 0 before the first fix. */
@@ -374,10 +377,12 @@ public final class Radars {
         if (context == null || !enabled(context)) return;
         start(context);
         listen(context.getApplicationContext());
+        startPersist();
     }
 
     /** Car session gone: location stops unless Waze's phone screen still needs it. */
     public static void carEnded() {
+        stopPersist();
         if (resumed == null) {
             hide();
             unlisten();
@@ -796,6 +801,30 @@ public final class Radars {
         return out.size() > cap ? new ArrayList<>(out.subList(0, cap)) : out;
     }
 
+    /**
+     * The next camera ahead within {@code maxM} meters (nearest first), or null. Unlike the near
+     * Waze-alert path this doesn't wait for Waze to fire, so the persistent AA card can show the
+     * upcoming camera even when it's still kilometres off. {@link #near} returns nearest-first,
+     * so the first camera that passes the on-road-ahead filters is the next one.
+     */
+    static int[] nextAhead(int maxM) {
+        Location fix = last;
+        float bearing = lastBearing;
+        if (fix == null || Float.isNaN(bearing) || maxM <= 0) return null;
+        double lat = fix.getLatitude(), lon = fix.getLongitude();
+        float[] out = new float[2];
+        for (int[] c : near(lat, lon, maxM, 400)) {
+            if (!forCars(c) || !headingOk(c, bearing)) continue;
+            Location.distanceBetween(lat, lon, c[0] / 1e6, c[1] / 1e6, out);
+            double d = out[0];
+            double off = Math.abs(((out[1] - bearing) % 360 + 540) % 360 - 180);
+            if (off > CONE_DEG + 15) continue; // allow for bends on a far road
+            if (d * Math.sin(Math.toRadians(off)) > Math.max(LATERAL_M, d * 0.1)) continue;
+            return c;
+        }
+        return null;
+    }
+
     /** Squared flat distance in degrees, good enough to order cameras on one screen. */
     private static double flat(int[] c, double lat, double lon, double kLon) {
         double dy = c[0] / 1e6 - lat, dx = (c[1] / 1e6 - lon) * kLon;
@@ -1189,7 +1218,8 @@ public final class Radars {
         tickSpeedKmh = speedKmh;
         tickActive = true;
         ensureTicker();
-        if (car) CarCard.show(ahmadTitle(tickCam), base, speedKmh, tickCam[2]);
+        // On AA the persistent refresher owns the card (always-there next camera); don't double-show.
+        if (car && !aaPersistOwned()) CarCard.show(ahmadTitle(tickCam), base, speedKmh, tickCam[2]);
         if (c != null) c.update(tickCam, base, speedKmh, 1000, true);
         if (fresh) {
             Log.v(TAG, "ahmad card: type=" + typeOf(cam) + " dist=" + base
@@ -1236,12 +1266,15 @@ public final class Radars {
             if (spd <= 0f) spd = lastGoodSpeed > 0f ? lastGoodSpeed : tickSpeedKmh;
             if (spd > 0f) lastGoodSpeed = spd;
             int nd = tickDistance - Math.round((spd / 3.6f) * (dtMs / 1000f));
-            if (nd <= 0) { stopTicker(); hide(); return; } // reached the camera
+            if (nd <= 0) {
+                if (aaPersistOwned()) { stopTicker(); return; } // persist owns the AA card; it hides itself when nothing ahead
+                stopTicker(); hide(); return; // reached the camera
+            }
             tickDistance = nd;
             if (nd != distanceLastRendered) {
                 distanceLastRendered = nd;
                 int liveSpeed = Math.round(spd);
-                if (CarCard.active()) CarCard.show(ahmadTitle(tickCam), nd, liveSpeed, tickCam[2]);
+                if (CarCard.active() && !aaPersistOwned()) CarCard.show(ahmadTitle(tickCam), nd, liveSpeed, tickCam[2]);
                 if (card != null) card.update(tickCam, nd, liveSpeed, 1000, true);
             }
             MAIN.postDelayed(TICKER, 1000);
@@ -1267,6 +1300,33 @@ public final class Radars {
     static int[] tickCam() { return tickCam; }
     /** Stops the countdown and hides the card (used when the ticked camera is no longer ahead). */
     static void stopTick() { stopTicker(); hide(); }
+
+    // --- persistent AA "next camera" card ------------------------------------------------
+    // Owns the car-screen alert independently of Waze firing near alerts: every 4s it recomputes
+    // the next camera ahead (Radarbot data, wide range) and refreshes our own alert, so the card
+    // is always there showing the next distance instead of only appearing when Waze pings.
+    private static final Handler PERSIST = new Handler(Looper.getMainLooper());
+    private static final long PERSIST_MS = 4000L;
+    private static final int NEXT_RANGE_M = 20000;
+    private static boolean persistLoop;
+    private static final Runnable PERSIST_RUN = new Runnable() {
+        @Override public void run() {
+            if (!CarCard.active() || !ahmadEnabled(Contexts.app())) { stopPersist(); return; }
+            persistLoop = true;
+            int[] cam = nextAhead(NEXT_RANGE_M);
+            if (cam == null) {
+                CarCard.hide();
+            } else if (last != null) {
+                int d = (int) Math.round(meters(last.getLatitude(), last.getLongitude(),
+                        cam[0] / 1e6, cam[1] / 1e6));
+                CarCard.showPersist(ahmadTitle(cam), d, Math.round(currentSpeedKmh()), cam[2]);
+            }
+            PERSIST.postDelayed(this, PERSIST_MS);
+        }
+    };
+    static void startPersist() { if (!persistLoop) { persistLoop = true; PERSIST.post(PERSIST_RUN); } }
+    static void stopPersist() { persistLoop = false; PERSIST.removeCallbacks(PERSIST_RUN); }
+    static boolean aaPersistOwned() { return persistLoop && CarCard.active(); }
 
     /** The activity on screen, from the process's activity records (resumed and not paused). */
     static Activity foreground() {
