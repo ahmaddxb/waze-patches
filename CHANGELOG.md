@@ -1,3 +1,10 @@
+## [0.30.79] (2026-12-15)
+
+- **Ahmad Cameras cards are tagged "ASC".** The speed-camera card for an Ahmad Cameras alert now
+  shows an `ASC` title prefix and a `Source: Ahmad Cameras (Waze)` line, so it is easy to tell an
+  Ahmad card apart from a Radarbot one. Radarbot cards are unchanged, and the tag can't leak onto
+  them (the shared card carries an explicit Ahmad flag, and the live countdown re-renders with it).
+
 ## [0.30.78] (2026-12-15)
 
 - **Ahmad Cameras now counts down live.** The distance on the speed-camera card used to freeze on the
