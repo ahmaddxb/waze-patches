@@ -1169,25 +1169,42 @@ public final class Radars {
     static void showAhmadCard(int[] cam, int distance, int speedKmh, boolean fresh) {
         if (!ahmadEnabled(Contexts.app())) return;
         boolean car = CarCard.active();
-        if (car) CarCard.show(ahmadTitle(cam), distance, speedKmh, cam[2]);
         Card c = ensureCard();
-        if (c != null) c.update(cam, distance, speedKmh, 1000, true);
         if (c == null && !car) return;
-        // Live countdown: the arbiter's distance is authoritative at this instant, so re-base the
-        // counter here (distance + its timestamp together), then the ticker carries it down at
-        // the car's speed between arbiter updates instead of freezing on the last announced one.
-        tickCam = cam;
-        tickDistance = distance;
+        // Live countdown: drive the base from the arbiter but only re-anchor when the camera
+        // changes or gets genuinely closer. Re-anchoring to a same/larger distance every pass
+        // (a stale or recalculated arbiter value) would pull the counter back up and freeze it.
+        boolean newCam = tickCam == null || !sameCam(tickCam, cam);
+        long now = android.os.SystemClock.elapsedRealtime();
+        int base;
+        if (newCam || distance < tickDistance) {
+            base = distance;
+            tickCam = cam;
+            tickDistance = distance;
+            distanceLastRendered = distance;
+            tickLastMs = now;
+        } else {
+            base = tickDistance; // keep counting down from the existing base
+        }
         tickSpeedKmh = speedKmh;
-        tickLastMs = android.os.SystemClock.elapsedRealtime();
-        distanceLastRendered = distance;
         tickActive = true;
         ensureTicker();
+        if (car) CarCard.show(ahmadTitle(tickCam), base, speedKmh, tickCam[2]);
+        if (c != null) c.update(tickCam, base, speedKmh, 1000, true);
         if (fresh) {
-            Log.v(TAG, "ahmad card: type=" + typeOf(cam) + " dist=" + distance
+            Log.v(TAG, "ahmad card: type=" + typeOf(cam) + " dist=" + base
                     + "m limit=" + cam[2] + " speedKmh=" + speedKmh);
             beep();
         }
+    }
+
+    /** Two camera records are one camera when within 40 m (matches the arbiter's match). */
+    static boolean sameCam(int[] a, int[] b) {
+        if (a == null || b == null) return false;
+        float[] out = new float[2];
+        android.location.Location.distanceBetween(a[0] / 1e6, a[1] / 1e6,
+                b[0] / 1e6, b[1] / 1e6, out);
+        return out[0] <= 40f;
     }
 
     // --- live countdown -----------------------------------------------------------------
@@ -1297,7 +1314,7 @@ public final class Radars {
 
     /** Ahmad Cameras card title, tagged so it is distinguishable from a Radarbot card. */
     static String ahmadTitle(int[] cam) {
-        return "ASC " + title(cam);
+        return "ASC";
     }
 
     /** Hand-drawn overlay card: the camera type, speed against limit, reliability, distance left. */
@@ -1367,7 +1384,7 @@ public final class Radars {
             p.setColor(0x55FFFFFF);
             c.drawRoundRect(r, 18 * dp, 18 * dp, p);
             // title + source line
-            String titleText = (ahmad ? "ASC " : "") + title(cam);
+            String titleText = ahmad ? "ASC" : title(cam);
             String sourceText = ahmad ? Texts.sourceAhmad() : Texts.sourceRadarbot();
             p.setStyle(Paint.Style.FILL);
             p.setColor(Color.WHITE);

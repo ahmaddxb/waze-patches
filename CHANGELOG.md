@@ -1,3 +1,13 @@
+## [0.30.80] (2026-12-15)
+
+- **Ahmad card title is just "ASC".** The card no longer appends the camera type, so it reads
+  `ASC` instead of `ASC FIXED SPEED CAMERA`.
+- **The live countdown no longer freezes.** The counter now only re-anchors to the arbiter's
+  distance when the camera changes or gets genuinely closer. Previously every arbiter pass reset
+  the base to that pass's distance, so a same/larger value could pull the countdown back up and
+  hold it static. The ticker keeps counting down at the car's speed between updates and re-renders
+  each tick.
+
 ## [0.30.79] (2026-12-15)
 
 - **Ahmad Cameras cards are tagged "ASC".** The speed-camera card for an Ahmad Cameras alert now
