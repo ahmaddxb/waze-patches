@@ -169,17 +169,24 @@ public final class ForsighSettingsActivity extends Activity {
                         }
                     }));
         }
-        if (presentIds().contains("radars")) {
+        if (presentIds().contains("radars") || presentIds().contains("ahmad-cameras")) {
             if (!alertsSection) {
                 list.addView(section("Alerts"));
                 alertsSection = true;
             }
-            list.addView(switchRow("Speed cameras",
-                    "Radarbot's fixed cameras, about a kilometre ahead: phone card and Android Auto.",
-                    "radars_on", false, false));
-            list.addView(switchRow("Camera icons on the map",
-                    "A limit sign on the map, phone and Android Auto, for each camera Waze does not show itself. Tap one for its type.",
-                    "radars_map_icons", true, false));
+            if (presentIds().contains("radars")) {
+                list.addView(switchRow("Speed cameras",
+                        "Radarbot's fixed cameras, about a kilometre ahead: phone card and Android Auto.",
+                        "radars_on", false, false));
+                list.addView(switchRow("Camera icons on the map",
+                        "A limit sign on the map, phone and Android Auto, for each camera Waze does not show itself. Tap one for its type.",
+                        "radars_map_icons", true, false));
+            }
+            if (presentIds().contains("ahmad-cameras")) {
+                list.addView(switchRow("Ahmad Cameras",
+                        "Waze's own speed cameras as cards, using the same data and car card. Off = Radarbot's cards only.",
+                        "ahmad_cameras_on", false, false));
+            }
             list.addView(unitsRow());
         }
         if (hasCarAlertCard) {
@@ -843,9 +850,9 @@ public final class ForsighSettingsActivity extends Activity {
                 paintSwitch(track, thumb, on[0], true);
                 describe(row, title, on[0]);
                 ForsighSettings.setEnabled(ForsighSettingsActivity.this, key, on[0]);
-                if (on[0] && "radars_on".equals(key)) {
+                if (on[0] && ("radars_on".equals(key) || "ahmad_cameras_on".equals(key))) {
                     try {
-                        io.github.forsigh.waze.extension.audioapps.radars.Radars.startNow();
+                        io.github.forsigh.waze.extension.audioapps.radars.Radars.refresh();
                     } catch (Throwable ignored) {
                     }
                 }

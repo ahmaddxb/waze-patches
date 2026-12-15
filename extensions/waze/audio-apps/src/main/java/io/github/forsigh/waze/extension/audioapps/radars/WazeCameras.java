@@ -185,6 +185,43 @@ public final class WazeCameras {
         return value instanceof Integer ? (Integer) value : null;
     }
 
+    /**
+     * Ahmad Cameras: Waze's own camera announcements become cards. The banner arbiter hands us every
+     * alert Waze weighs; each CAMERA one is matched to the Radarbot camera at the same route
+     * distance, so we get its type and limit without touching Waze's internals. A camera the
+     * Radarbot card already shows is skipped (no duplicate); with the Radarbot feed off, every
+     * matched camera gets a card. Never throws.
+     */
+    public static void onWazeCameraAlerts(List<?> alerts) {
+        try {
+            if (alerts == null || alerts.isEmpty()) return;
+            Context context = Contexts.app();
+            if (context == null || !Radars.ahmadEnabled(context)) return;
+            float speed = Radars.currentSpeedKmh();
+            int[] active = Radars.activeCamera();
+            for (Object item : alerts.toArray()) {
+                if (!"CAMERA".equals(alertKind(item))) continue;
+                Integer d = distanceLeft(item);
+                if (d == null || d <= 0 || d > 1000) continue; // only near enough to matter
+                int[] cam = Radars.aheadAt(d);
+                if (cam == null) continue; // not in the Radarbot data: no type/limit to show
+                // With Radarbot's card on, don't duplicate the camera it is already showing.
+                if (Radars.radarbotCards() && active != null && sameCamera(cam, active)) continue;
+                Radars.showAhmadCard(cam, d, Math.round(speed), true);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "ahmad: waze camera card failed", t);
+        }
+    }
+
+    /** Two records are one camera when they are within 40 m of each other. */
+    private static boolean sameCamera(int[] a, int[] b) {
+        float[] out = new float[2];
+        android.location.Location.distanceBetween(a[0] / 1e6, a[1] / 1e6,
+                b[0] / 1e6, b[1] / 1e6, out);
+        return out[0] <= 40;
+    }
+
     /** The car left a camera behind, having come {@code closest} meters from it. */
     static void passed(int[] cam, int closest) {
         if (!Radars.isCamera(cam)) return; // a warning zone: Waze has no icon of its own for it

@@ -56,6 +56,10 @@ public final class Radars {
     private static final String RB_PREFIX = "rb_";
     private static final String PREFS = "forsigh_settings";
     private static final String KEY_ON = "radars_on";
+    /** Ahmad Cameras' own switch: Waze's native cameras as cards, on top of the Radarbot data. */
+    static final String KEY_AHMAD = "ahmad_cameras_on";
+    /** False while the Ahmad feed owns the engine: Radarbot's own card stays quiet. */
+    private static boolean radarbotCards = true;
     private static final String KEY_UNITS = "radars_units";
     static final String KEY_MAP_ICONS = "radars_map_icons";
     private static final String RB_TS = "rb_ts_";
@@ -274,9 +278,55 @@ public final class Radars {
     /** Panel entry: honours the switch, so a stale call after "off" starts nothing. */
     public static void startNow() {
         Context context = Contexts.app();
-        if (context != null && enabled(context)) {
+        if (context != null && engineOn(context)) {
             start(context);
         }
+    }
+
+    /** True while the engine should run: either camera feed on. */
+    static boolean engineOn(Context context) {
+        return enabled(context) || ahmadEnabled(context);
+    }
+
+    /** Ahmad Cameras' own switch: Waze's native cameras as cards. */
+    static boolean ahmadEnabled(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AHMAD, false);
+    }
+
+    /** The camera the last fix had ahead (Radarbot record), or null. For dedupe. */
+    static int[] activeCamera() {
+        int[] a = active;
+        return a == null ? null : a;
+    }
+
+    /** True while Radarbot's own card is being shown (both feeds on). */
+    static boolean radarbotCards() {
+        return radarbotCards;
+    }
+
+    /**
+     * Re-read both switches and re-evaluate who owns the card. Does NOT restart the engine (the
+     * data and location stay live); if Radarbot just lost ownership, hide its card. Called from
+     * the panel when either camera switch changes.
+     */
+    static void refresh() {
+        Context context = Contexts.app();
+        if (context == null) return;
+        radarbotCards = enabled(context) && !ahmadEnabled(context);
+        if (!radarbotCards) {
+            // Radarbot no longer owns the card: take it down; Ahmad's arbiter will show its own.
+            CarCard.hide();
+            removeCard();
+        }
+        if (engineOn(context) && !started) start(context);
+    }
+
+    /** The driver's speed from the newest fix, km/h; 0 before the first fix. */
+    static float currentSpeedKmh() {
+        Location fix = last;
+        if (fix == null || !fix.hasSpeed()) return 0f;
+        return fix.getSpeed() * 3.6f;
     }
 
     /** Starts once per process: data, location and the card. Safe to call again. */
@@ -284,10 +334,11 @@ public final class Radars {
         if (context != null) {
             Texts.unitChoice = units(context);
         }
-        // Nothing starts while the cameras are off: no download, no location.
-        if (context == null || !enabled(context)) {
+        // Nothing starts while both feeds are off: no download, no location.
+        if (context == null || !engineOn(context)) {
             return;
         }
+        radarbotCards = enabled(context) && !ahmadEnabled(context);
         synchronized (LOCK) {
             if (started || context == null) {
                 return;
@@ -1081,6 +1132,9 @@ public final class Radars {
     }
 
     private static void show(int[] cam, int distance, float speedMs, int warn, boolean fresh) {
+        // Ahmad-only mode: the Radarbot card stays quiet; Ahmad's own cards come from the
+        // banner arbiter. Both feeds share the engine, so the data and speed are still live.
+        if (!radarbotCards) return;
         boolean car = CarCard.active();
         if (car) CarCard.show(title(cam), distance, Math.round(speedMs * 3.6f), cam[2]);
         Card c = ensureCard();
@@ -1103,6 +1157,25 @@ public final class Radars {
                         + " speedKmh=" + Math.round(speedMs * 3.6f));
                 beep();
             }
+        }
+    }
+
+    /**
+     * Ahmad Cameras: show one matched Waze camera on both screens. Same card as Radarbot's, but
+     * driven from the banner arbiter instead of the location fix. Reuses Radars' phone overlay and
+     * CarCard, so the look and the beeps match.
+     */
+    static void showAhmadCard(int[] cam, int distance, int speedKmh, boolean fresh) {
+        if (!ahmadEnabled(Contexts.app())) return;
+        boolean car = CarCard.active();
+        if (car) CarCard.show(title(cam), distance, speedKmh, cam[2]);
+        Card c = ensureCard();
+        if (c != null) c.update(cam, distance, speedKmh, 1000);
+        if (c == null && !car) return;
+        if (fresh) {
+            Log.v(TAG, "ahmad card: type=" + typeOf(cam) + " dist=" + distance
+                    + "m limit=" + cam[2] + " speedKmh=" + speedKmh);
+            beep();
         }
     }
 

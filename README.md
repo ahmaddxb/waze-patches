@@ -84,6 +84,7 @@ After a clean install 5.28 runs fine with the patches, and the settings panel is
 | **Skip sign-in** | Starts as a guest, straight to the map. |  |
 | **Smoother Android Auto map** | Smooths map movement on Android Auto. |  |
 | **Speed cameras** | Radarbot's fixed cameras, about a kilometre ahead, as a card on the phone and as an Android Auto alert: type, your speed against the limit, position precision and distance. Cameras Waze does not show itself get a limit-sign icon on the map, phone and car alike. Country databases are fetched at runtime and refreshed weekly; the switch and the units live in Forsigh Patches. |  |
+| **Ahmad Cameras** | Shows Waze's own speed-camera announcements as cards (phone and Android Auto): type, your speed against the limit and distance. Reuses the Radarbot camera database for type/limit and the live speed; when it is on, Radarbot's own card stays quiet so the two never duplicate. Toggle in Forsigh Patches. |  |
 | **Speed limits** | Sign always shown, limit-drop warnings, reporting and sign style. | • Sign always shown<br>• Limit-drop warnings<br>• Report the speed limit<br>• Sign style |
 | **Speedometer & limit sign** | Size of the speedometer and limit sign, and keeps them on screen. | • Always show speedometer<br>• Speedometer size<br>• Speed limit sign size |
 | **Theme** | Picks the map theme for day and night. | • Day theme<br>• Night theme |
