@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.30.77",
+  "version": "0.30.78",
   "patches": [
     {
       "name": "Accept AARE as car host",
@@ -35,6 +35,42 @@
             },
             {
               "version": "5.28.4.900",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Ahmad Cameras",
+      "description": "Shows Waze's own speed cameras as cards on phone and Android Auto: type, your speed against the limit, and distance. Uses the Radarbot camera database for type/limit and the live speed. Toggle in Forsigh Patches.",
+      "default": true,
+      "category": "Map & Alerts",
+      "dependencies": [
+        "BytecodePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.waze",
+          "name": "Waze",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#33CCFF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "5.29.5.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "5.29.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,

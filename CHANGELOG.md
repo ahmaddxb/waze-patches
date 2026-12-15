@@ -1,3 +1,12 @@
+## [0.30.78] (2026-12-15)
+
+- **Ahmad Cameras now counts down live.** The distance on the speed-camera card used to freeze on the
+  last distance the banner arbiter announced. While a card is showing it now ticks the distance down at
+  the car's live speed (re-read each tick, so braking/accelerating are reflected) and re-renders both
+  the Android Auto alert and the phone overlay. The arbiter's next distance re-bases the counter, so it
+  never double-counts, and the countdown stops at the camera, when Ahmad is disabled, when the card is
+  hidden, and when the arbiter's next pass shows the camera is no longer ahead.
+
 ## [0.30.76] (2026-12-09)
 
 - **Waze 5.29.5.0 (versionCode 1030759) is supported.** Every row that ships for the 5.29 line now
