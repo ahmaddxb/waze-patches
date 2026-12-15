@@ -209,6 +209,22 @@ public final class WazeCameras {
                 if (Radars.radarbotCards() && active != null && sameCamera(cam, active)) continue;
                 Radars.showAhmadCard(cam, d, Math.round(speed), true);
             }
+            // The camera the countdown is ticking (re-based to the last shown one) is no longer
+            // ahead of us: stop it so it can't keep counting a stale distance to zero.
+            if (Radars.ticking()) {
+                int[] tc = Radars.tickCam();
+                boolean ahead = false;
+                for (Object item : alerts.toArray()) {
+                    if (!"CAMERA".equals(alertKind(item))) continue;
+                    Integer d = distanceLeft(item);
+                    if (d == null || d <= 0 || d > 1000) continue;
+                    int[] cam = Radars.aheadAt(d);
+                    if (cam == null) continue;
+                    if (Radars.radarbotCards() && active != null && sameCamera(cam, active)) continue;
+                    if (sameCamera(cam, tc)) { ahead = true; break; }
+                }
+                if (!ahead) Radars.stopTick();
+            }
         } catch (Throwable t) {
             Log.w(TAG, "ahmad: waze camera card failed", t);
         }

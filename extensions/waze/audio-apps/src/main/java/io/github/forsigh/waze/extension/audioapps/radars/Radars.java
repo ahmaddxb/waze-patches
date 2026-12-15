@@ -1173,12 +1173,79 @@ public final class Radars {
         Card c = ensureCard();
         if (c != null) c.update(cam, distance, speedKmh, 1000);
         if (c == null && !car) return;
+        // Live countdown: the arbiter's distance is authoritative at this instant, so re-base the
+        // counter here (distance + its timestamp together), then the ticker carries it down at
+        // the car's speed between arbiter updates instead of freezing on the last announced one.
+        tickCam = cam;
+        tickDistance = distance;
+        tickSpeedKmh = speedKmh;
+        tickLastMs = android.os.SystemClock.elapsedRealtime();
+        distanceLastRendered = distance;
+        tickActive = true;
+        ensureTicker();
         if (fresh) {
             Log.v(TAG, "ahmad card: type=" + typeOf(cam) + " dist=" + distance
                     + "m limit=" + cam[2] + " speedKmh=" + speedKmh);
             beep();
         }
     }
+
+    // --- live countdown -----------------------------------------------------------------
+    // While an Ahmad camera card is up, TICKER steps the distance down at the car's speed so the
+    // counter keeps moving between banner-arbiter updates. The arbiter re-bases both the distance
+    // and its timestamp together on each fresh update, so the two never double-count.
+    private static int[] tickCam;
+    private static int tickDistance = -1;
+    private static int tickSpeedKmh;
+    private static long tickLastMs;
+    private static int distanceLastRendered = -1;
+    private static boolean tickActive;
+    private static boolean tickScheduled;
+
+    private static final Runnable TICKER = new Runnable() {
+        @Override
+        public void run() {
+            tickScheduled = false;
+            if (!tickActive || tickCam == null) return;
+            if (!ahmadEnabled(Contexts.app())) { stopTicker(); hide(); return; }
+            long now = android.os.SystemClock.elapsedRealtime();
+            long dtMs = now - tickLastMs;
+            tickLastMs = now;
+            // Live speed each tick (not the re-base speed), so braking/accelerating is reflected.
+            // No usable fix yet: fall back to the speed the card was re-based with.
+            float spd = (last == null || !last.hasSpeed()) ? tickSpeedKmh : currentSpeedKmh();
+            int nd = tickDistance - Math.round((spd / 3.6f) * (dtMs / 1000f));
+            if (nd <= 0) { stopTicker(); hide(); return; } // reached the camera
+            tickDistance = nd;
+            if (nd != distanceLastRendered) {
+                distanceLastRendered = nd;
+                int liveSpeed = Math.round(spd);
+                if (CarCard.active()) CarCard.show(title(tickCam), nd, liveSpeed, tickCam[2]);
+                if (card != null) card.update(tickCam, nd, liveSpeed, 1000);
+            }
+            MAIN.postDelayed(TICKER, 1000);
+            tickScheduled = true;
+        }
+    };
+
+    private static void ensureTicker() {
+        tickActive = true;
+        if (!tickScheduled) { tickScheduled = true; MAIN.post(TICKER); }
+    }
+
+    private static void stopTicker() {
+        tickScheduled = false;
+        tickActive = false;
+        tickCam = null;
+        tickDistance = -1;
+        MAIN.removeCallbacks(TICKER);
+    }
+
+    // Package-private hooks for the arbiter: is a countdown running, and which camera is it ticking?
+    static boolean ticking() { return tickActive; }
+    static int[] tickCam() { return tickCam; }
+    /** Stops the countdown and hides the card (used when the ticked camera is no longer ahead). */
+    static void stopTick() { stopTicker(); hide(); }
 
     /** The activity on screen, from the process's activity records (resumed and not paused). */
     static Activity foreground() {
@@ -1202,6 +1269,7 @@ public final class Radars {
     }
 
     private static void hide() {
+        stopTicker();
         active = null;
         missStrikes = 0;
         CarCard.hide();
