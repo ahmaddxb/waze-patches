@@ -308,9 +308,10 @@ public final class Radars {
     /**
      * Re-read both switches and re-evaluate who owns the card. Does NOT restart the engine (the
      * data and location stay live); if Radarbot just lost ownership, hide its card. Called from
-     * the panel when either camera switch changes.
+     * the panel when either camera switch changes. Public: the settings panel lives in another
+     * package.
      */
-    static void refresh() {
+    public static void refresh() {
         Context context = Contexts.app();
         if (context == null) return;
         radarbotCards = enabled(context) && !ahmadEnabled(context);
